@@ -1,6 +1,6 @@
 # GatherReq
 
-`GatherReq` is a lightweight World of Warcraft TBC Classic (`2.5.5`) addon that appends the required `Mining`, `Herbalism`, `Skinning`, or `Lockpicking` skill to the standard Blizzard tooltip.
+`GatherReq` is a lightweight World of Warcraft TBC Classic (`2.5.6`) addon that appends the required `Mining`, `Herbalism`, `Skinning`, or `Lockpicking` skill to the standard Blizzard tooltip.
 
 ## What it does
 

@@ -24,7 +24,7 @@ No more walking up to a herb, mining node, corpse, or lockbox just to find out w
 
 ## Scope
 
-This addon is built for `WoW TBC Classic 2.5.5`.
+This addon is built for `WoW TBC Classic 2.5.6`.
 
 It augments Blizzard’s normal tooltip. It does not add a custom range overlay or scan objects that do not already produce a tooltip.
 
