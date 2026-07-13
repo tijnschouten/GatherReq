@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.10
+
+- Updated TBC Classic target to 2.5.6 (`Interface: 20506`)
+
 ## 1.0.9
 
 - Fixed Fel Iron Deposit required skill (275 → 300)
