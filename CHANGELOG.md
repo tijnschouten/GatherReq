@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-beta.2
+
+- Guarded Forever tooltip parsing against secret text values
+
 ## 1.1.0-beta.1
 
 - Added initial WoW: Forever (`1.60.x`) compatibility alongside TBC Classic

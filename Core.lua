@@ -31,6 +31,26 @@ local GENERIC_LOCKBOX_ICON = "Interface\\Icons\\INV_Misc_Bag_10_Black"
 local GENERIC_DOOR_ICON = "Interface\\Icons\\INV_Misc_Key_12"
 local CHAT_PREFIX = "|cffd9d1b8GatherReq:|r "
 
+local function IsSecretValue(value)
+    return issecretvalue and issecretvalue(value)
+end
+
+local function GetSafeTooltipLineText(line)
+    if IsSecretValue(line) then
+        return nil
+    end
+    if not line or not line.GetText then
+        return nil
+    end
+
+    local text = line:GetText()
+    if IsSecretValue(text) then
+        return nil
+    end
+
+    return text
+end
+
 local referenceCategories = {
     {
         key = "mining",
@@ -65,6 +85,9 @@ local trackedProfessionOrder = {
 }
 
 local function NormalizeTooltipText(text)
+    if IsSecretValue(text) then
+        return nil
+    end
     if not text or text == "" then
         return nil
     end
@@ -95,7 +118,7 @@ local function GetTooltipTitle(tooltip)
         return nil
     end
 
-    return NormalizeTooltipText(titleLine:GetText())
+    return NormalizeTooltipText(GetSafeTooltipLineText(titleLine))
 end
 
 local function GetSkillInfo(skillName)
@@ -191,7 +214,8 @@ local function TooltipContainsText(tooltip, expectedText)
 
     for lineIndex = 2, tooltip:NumLines() do
         local line = _G[tooltipName .. "TextLeft" .. lineIndex]
-        if line and line:GetText() == expectedText then
+        local text = GetSafeTooltipLineText(line)
+        if text and text == expectedText then
             return true
         end
     end
@@ -211,7 +235,8 @@ local function FindTooltipLineByText(tooltip, expectedText)
 
     for lineIndex = 2, tooltip:NumLines() do
         local line = _G[tooltipName .. "TextLeft" .. lineIndex]
-        if line and line:GetText() == expectedText then
+        local text = GetSafeTooltipLineText(line)
+        if text and text == expectedText then
             return line
         end
     end
@@ -231,7 +256,7 @@ local function FindTooltipLineByPrefix(tooltip, prefix)
 
     for lineIndex = 2, tooltip:NumLines() do
         local line = _G[tooltipName .. "TextLeft" .. lineIndex]
-        local text = line and line:GetText()
+        local text = GetSafeTooltipLineText(line)
         if text and string.sub(text, 1, string.len(prefix)) == prefix then
             return line
         end
@@ -241,7 +266,7 @@ local function FindTooltipLineByPrefix(tooltip, prefix)
 end
 
 local function GetSkinningRequirement(tooltip, unit)
-    if not unit or not UnitExists(unit) or not UnitIsDead(unit) then
+    if IsSecretValue(unit) or not unit or not UnitExists(unit) or not UnitIsDead(unit) then
         return nil
     end
 
@@ -336,15 +361,24 @@ end
 local function GetTooltipMatches(tooltip, tooltipData)
     local matches = {}
     local seen = {}
-    if tooltipData and tooltipData.lines and TooltipUtil and TooltipUtil.SurfaceArgs then
+    local tooltipLines
+    if not IsSecretValue(tooltipData) and tooltipData then
+        tooltipLines = tooltipData.lines
+    end
+    if not IsSecretValue(tooltipLines) and tooltipLines and TooltipUtil and TooltipUtil.SurfaceArgs then
         TooltipUtil.SurfaceArgs(tooltipData)
-        for _, lineData in ipairs(tooltipData.lines) do
-            TooltipUtil.SurfaceArgs(lineData)
+        for _, lineData in ipairs(tooltipLines) do
+            if not IsSecretValue(lineData) then
+                TooltipUtil.SurfaceArgs(lineData)
+            end
         end
     end
     local title = GetTooltipTitle(tooltip)
-    if not title and tooltipData and tooltipData.lines and tooltipData.lines[1] then
-        title = NormalizeTooltipText(tooltipData.lines[1].leftText)
+    if not title and not IsSecretValue(tooltipLines) and tooltipLines then
+        local firstLine = tooltipLines[1]
+        if not IsSecretValue(firstLine) and firstLine then
+            title = NormalizeTooltipText(firstLine.leftText)
+        end
     end
 
     local function AddMatch(professionName, requiredSkill, matchKey)
@@ -366,24 +400,36 @@ local function GetTooltipMatches(tooltip, tooltipData)
     end
 
     local itemName
-    if tooltipData and tooltipData.lines then
+    if not IsSecretValue(tooltipData) and tooltipData then
+        tooltipLines = tooltipData.lines
+    end
+    if not IsSecretValue(tooltipLines) and tooltipLines then
         -- Forever no longer exposes GameTooltip:GetItem(). The item title is
         -- already present in the structured tooltip data.
-        local firstLine = tooltipData.lines[1]
-        itemName = firstLine and firstLine.leftText
+        local firstLine = tooltipLines[1]
+        if not IsSecretValue(firstLine) and firstLine then
+            itemName = firstLine.leftText
+        end
     elseif tooltip.GetItem then
         itemName = tooltip:GetItem()
     end
+    itemName = NormalizeTooltipText(itemName)
     if itemName and Data.Lockboxes and Data.Lockboxes[itemName] then
         AddMatch(professions.Lockpicking, Data.Lockboxes[itemName], itemName)
     end
 
     local unit
-    if tooltipData and tooltipData.lines then
-        for _, lineData in ipairs(tooltipData.lines) do
-            if lineData.unitToken then
-                unit = lineData.unitToken
-                break
+    if not IsSecretValue(tooltipData) and tooltipData then
+        tooltipLines = tooltipData.lines
+    end
+    if not IsSecretValue(tooltipLines) and tooltipLines then
+        for _, lineData in ipairs(tooltipLines) do
+            if not IsSecretValue(lineData) then
+                local unitToken = lineData.unitToken
+                if not IsSecretValue(unitToken) and unitToken then
+                    unit = unitToken
+                    break
+                end
             end
         end
     elseif tooltip.GetUnit then
@@ -396,21 +442,26 @@ local function GetTooltipMatches(tooltip, tooltipData)
     end
 
     local tooltipName = tooltip:GetName()
-    if tooltipData and tooltipData.lines then
+    if not IsSecretValue(tooltipData) and tooltipData then
+        tooltipLines = tooltipData.lines
+    end
+    if not IsSecretValue(tooltipLines) and tooltipLines then
         if TooltipUtil and TooltipUtil.SurfaceArgs then
-            for _, lineData in ipairs(tooltipData.lines) do
-                local text = NormalizeTooltipText(lineData.leftText)
-                local professionName, requiredSkill, matchKey = ResolveTextMatch(text)
-                AddMatch(professionName, requiredSkill, matchKey)
-                if not professionName then
-                    CollectContainedTextMatches(text, AddMatch)
+            for _, lineData in ipairs(tooltipLines) do
+                if not IsSecretValue(lineData) then
+                    local text = NormalizeTooltipText(lineData.leftText)
+                    local professionName, requiredSkill, matchKey = ResolveTextMatch(text)
+                    AddMatch(professionName, requiredSkill, matchKey)
+                    if not professionName then
+                        CollectContainedTextMatches(text, AddMatch)
+                    end
                 end
             end
         end
     elseif tooltipName then
         for lineIndex = 1, tooltip:NumLines() do
             local line = _G[tooltipName .. "TextLeft" .. lineIndex]
-            local text = line and NormalizeTooltipText(line:GetText())
+            local text = NormalizeTooltipText(GetSafeTooltipLineText(line))
             local professionName, requiredSkill, matchKey = ResolveTextMatch(text)
             AddMatch(professionName, requiredSkill, matchKey)
             if not professionName then
