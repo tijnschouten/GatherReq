@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-beta.1
+
+- Added initial WoW: Forever (`1.60.x`) compatibility alongside TBC Classic
+- Added Forever tooltip-data and profession API support
+
 ## 1.0.10
 
 - Updated TBC Classic target to 2.5.6 (`Interface: 20506`)

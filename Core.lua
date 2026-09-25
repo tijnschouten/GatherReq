@@ -103,6 +103,31 @@ local function GetSkillInfo(skillName)
         return nil, nil
     end
 
+    -- Forever uses the modern profession API; Classic/TBC expose skills through
+    -- the SkillFrame API. Keep the legacy path for existing supported clients.
+    if C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo then
+        local info = C_TradeSkillUI.GetBaseProfessionInfo()
+        if info and info.professionName == skillName then
+            return info.skillLevel, info.maxSkillLevel
+        end
+
+        if GetProfessions and GetProfessionInfo then
+            local professionIndices = { GetProfessions() }
+            for _, index in ipairs(professionIndices) do
+                if index then
+                    local name, _, rank, maxRank = GetProfessionInfo(index)
+                    if name == skillName then
+                        return rank, maxRank
+                    end
+                end
+            end
+        end
+    end
+
+    if not GetNumSkillLines or not GetSkillLineInfo then
+        return nil, nil
+    end
+
     local numSkills = GetNumSkillLines()
     for index = 1, numSkills do
         local name, isHeader, _, rank, _, _, maxRank = GetSkillLineInfo(index)
@@ -308,10 +333,19 @@ local function CollectContainedTextMatches(text, addMatch)
     end
 end
 
-local function GetTooltipMatches(tooltip)
+local function GetTooltipMatches(tooltip, tooltipData)
     local matches = {}
     local seen = {}
+    if tooltipData and tooltipData.lines and TooltipUtil and TooltipUtil.SurfaceArgs then
+        TooltipUtil.SurfaceArgs(tooltipData)
+        for _, lineData in ipairs(tooltipData.lines) do
+            TooltipUtil.SurfaceArgs(lineData)
+        end
+    end
     local title = GetTooltipTitle(tooltip)
+    if not title and tooltipData and tooltipData.lines and tooltipData.lines[1] then
+        title = NormalizeTooltipText(tooltipData.lines[1].leftText)
+    end
 
     local function AddMatch(professionName, requiredSkill, matchKey)
         if not professionName or not requiredSkill or not matchKey then
@@ -331,19 +365,49 @@ local function GetTooltipMatches(tooltip)
         })
     end
 
-    local itemName = tooltip:GetItem()
+    local itemName
+    if tooltipData and tooltipData.lines then
+        -- Forever no longer exposes GameTooltip:GetItem(). The item title is
+        -- already present in the structured tooltip data.
+        local firstLine = tooltipData.lines[1]
+        itemName = firstLine and firstLine.leftText
+    elseif tooltip.GetItem then
+        itemName = tooltip:GetItem()
+    end
     if itemName and Data.Lockboxes and Data.Lockboxes[itemName] then
         AddMatch(professions.Lockpicking, Data.Lockboxes[itemName], itemName)
     end
 
-    local _, unit = tooltip:GetUnit()
+    local unit
+    if tooltipData and tooltipData.lines then
+        for _, lineData in ipairs(tooltipData.lines) do
+            if lineData.unitToken then
+                unit = lineData.unitToken
+                break
+            end
+        end
+    elseif tooltip.GetUnit then
+        local _
+        _, unit = tooltip:GetUnit()
+    end
     local skinningSkill = GetSkinningRequirement(tooltip, unit)
     if skinningSkill then
         AddMatch(professions.Skinning, skinningSkill, title or professions.Skinning)
     end
 
     local tooltipName = tooltip:GetName()
-    if tooltipName then
+    if tooltipData and tooltipData.lines then
+        if TooltipUtil and TooltipUtil.SurfaceArgs then
+            for _, lineData in ipairs(tooltipData.lines) do
+                local text = NormalizeTooltipText(lineData.leftText)
+                local professionName, requiredSkill, matchKey = ResolveTextMatch(text)
+                AddMatch(professionName, requiredSkill, matchKey)
+                if not professionName then
+                    CollectContainedTextMatches(text, AddMatch)
+                end
+            end
+        end
+    elseif tooltipName then
         for lineIndex = 1, tooltip:NumLines() do
             local line = _G[tooltipName .. "TextLeft" .. lineIndex]
             local text = line and NormalizeTooltipText(line:GetText())
@@ -1030,7 +1094,7 @@ local function SetTooltipLine(line, text, red, green, blue)
     line:SetTextColor(red, green, blue)
 end
 
-function PST:ProcessTooltip(tooltip)
+function PST:ProcessTooltip(tooltip, tooltipData)
     if not tooltip or tooltip ~= GameTooltip then
         return
     end
@@ -1039,7 +1103,7 @@ function PST:ProcessTooltip(tooltip)
         return
     end
 
-    local matches = GetTooltipMatches(tooltip)
+    local matches = GetTooltipMatches(tooltip, tooltipData)
     if #matches == 0 then
         return
     end
@@ -1117,13 +1181,19 @@ frame:SetScript("OnEvent", function(_, event, ...)
         frame:RegisterEvent("PLAYER_REGEN_DISABLED")
         frame:RegisterEvent("SKILL_LINES_CHANGED")
 
-        GameTooltip:HookScript("OnTooltipSetItem", function(tooltip)
-            PST:ProcessTooltip(tooltip)
-        end)
+        if TooltipDataProcessor and Enum and Enum.TooltipDataType then
+            TooltipDataProcessor.AddTooltipPostCall(TooltipDataProcessor.AllTypes, function(tooltip, data)
+                PST:ProcessTooltip(tooltip, data)
+            end)
+        else
+            GameTooltip:HookScript("OnTooltipSetItem", function(tooltip)
+                PST:ProcessTooltip(tooltip)
+            end)
 
-        GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip)
-            PST:ProcessTooltip(tooltip)
-        end)
+            GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip)
+                PST:ProcessTooltip(tooltip)
+            end)
+        end
 
         GameTooltip:HookScript("OnShow", function(tooltip)
             PST:ProcessTooltip(tooltip)

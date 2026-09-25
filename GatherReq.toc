@@ -1,8 +1,8 @@
-## Interface: 20506
+## Interface: 20506, 16001
 ## Title: GatherReq
 ## Notes: Shows required Mining, Herbalism, Skinning, and Lockpicking skill in the tooltip.
 ## Author: OpenAI Codex
-## Version: 1.0.10
+## Version: 1.1.0-beta.1
 ## IconTexture: Interface\AddOns\GatherReq\assets\gatherreq-icon.tga
 
 Data.lua
