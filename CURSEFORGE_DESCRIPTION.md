@@ -1,6 +1,6 @@
 # GatherReq
 
-`GatherReq` adds profession skill requirements directly to the default tooltip in World of Warcraft: Burning Crusade Classic.
+`GatherReq` adds profession skill requirements directly to the default tooltip in WoW: Forever and Burning Crusade Classic.
 
 No more walking up to a herb, mining node, corpse, or lockbox just to find out whether you can use it.
 
@@ -14,7 +14,7 @@ No more walking up to a herb, mining node, corpse, or lockbox just to find out w
 - Shows your current skill in the tooltip when you know the profession
 - Uses profession-style difficulty colors
 - Shows a training reminder when Mining, Herbalism, or Skinning is within 25 points of the current cap
-- Takes TBC character level requirements into account before saying the next rank is trainable
+- Uses each client's character level and profession skill requirements for trainer reminders
 
 ## Examples
 
@@ -24,7 +24,7 @@ No more walking up to a herb, mining node, corpse, or lockbox just to find out w
 
 ## Scope
 
-This addon supports `WoW TBC Classic 2.5.6` and `WoW: Forever 1.60.x`.
+This addon supports `WoW TBC Classic 2.5.6` and the live `WoW: Forever 1.60.1` client.
 
 It augments Blizzard’s normal tooltip. It does not add a custom range overlay or scan objects that do not already produce a tooltip.
 
@@ -37,11 +37,12 @@ It augments Blizzard’s normal tooltip. It does not add a custom range overlay 
 
 ## Installation
 
-Extract the zip so the addon is installed like this:
+Extract the zip into `World of Warcraft/_forever_/Interface/AddOns/` for Forever, or your Burning Crusade Classic client's `Interface/AddOns/` folder. The result should look like this:
 
 ```text
-World of Warcraft/_classic_/Interface/AddOns/GatherReq/
+GatherReq/
   GatherReq.toc
   Core.lua
   Data.lua
+  assets/gatherreq-icon.tga
 ```

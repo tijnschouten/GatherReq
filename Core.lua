@@ -128,13 +128,26 @@ local function GetSkillInfo(skillName)
 
     -- Forever uses the modern profession API; Classic/TBC expose skills through
     -- the SkillFrame API. Keep the legacy path for existing supported clients.
+    if Data.IsForever and GetProfessions and GetProfessionInfo then
+        -- Empty profession slots are valid. Keep the learned skill for training.
+        for _, index in pairs({ GetProfessions() }) do
+            local name, _, rank, maxRank, _, _, _, modifier = GetProfessionInfo(index)
+            if not IsSecretValue(name) and name == skillName
+                and not IsSecretValue(rank) and not IsSecretValue(maxRank) and type(rank) == "number" then
+                if IsSecretValue(modifier) or type(modifier) ~= "number" then
+                    modifier = 0
+                end
+                return rank, maxRank, rank + modifier
+            end
+        end
+    end
     if C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo then
         local info = C_TradeSkillUI.GetBaseProfessionInfo()
         if info and info.professionName == skillName then
             return info.skillLevel, info.maxSkillLevel
         end
 
-        if GetProfessions and GetProfessionInfo then
+        if not Data.IsForever and GetProfessions and GetProfessionInfo then
             local professionIndices = { GetProfessions() }
             for _, index in ipairs(professionIndices) do
                 if index then
@@ -162,7 +175,7 @@ local function GetSkillInfo(skillName)
     return nil, nil
 end
 
-local function GetLineColor(currentSkill, requiredSkill)
+local function GetLineColor(currentSkill, requiredSkill, professionName)
     if type(currentSkill) ~= "number" then
         return COLOR_RED[1], COLOR_RED[2], COLOR_RED[3]
     end
@@ -171,15 +184,24 @@ local function GetLineColor(currentSkill, requiredSkill)
         return COLOR_RED[1], COLOR_RED[2], COLOR_RED[3]
     end
 
-    if currentSkill < requiredSkill + 25 then
+    local yellow = requiredSkill + 25
+    local green = requiredSkill + 50
+    local gray = requiredSkill + 99
+    if Data.IsForever and (professionName == professions.Herbalism or professionName == professions.Mining) then
+        yellow = requiredSkill == 1 and 25 or yellow
+        green = yellow + 40
+        gray = yellow + 75
+    end
+
+    if currentSkill < yellow then
         return COLOR_ORANGE[1], COLOR_ORANGE[2], COLOR_ORANGE[3]
     end
 
-    if currentSkill < requiredSkill + 50 then
+    if currentSkill < green then
         return COLOR_YELLOW[1], COLOR_YELLOW[2], COLOR_YELLOW[3]
     end
 
-    if currentSkill < requiredSkill + 99 then
+    if currentSkill < gray then
         return COLOR_GREEN[1], COLOR_GREEN[2], COLOR_GREEN[3]
     end
 
@@ -291,6 +313,12 @@ local function GetSkinningRequirement(tooltip, unit)
     return level * 5
 end
 
+local function FindRequirementLine(tooltip, professionName, requiredSkill)
+    local requirement = GetRequirementPrefix(professionName, requiredSkill)
+    return FindTooltipLineByPrefix(tooltip, requirement .. " (You:")
+        or FindTooltipLineByText(tooltip, requirement)
+end
+
 local function ResolveTextMatch(text)
     if not text then
         return nil
@@ -386,7 +414,7 @@ local function GetTooltipMatches(tooltip, tooltipData)
             return
         end
 
-        local seenKey = string.format("%s|%d|%s", professionName, requiredSkill, matchKey)
+        local seenKey = string.format("%s|%d", professionName, requiredSkill)
         if seen[seenKey] then
             return
         end
@@ -446,15 +474,13 @@ local function GetTooltipMatches(tooltip, tooltipData)
         tooltipLines = tooltipData.lines
     end
     if not IsSecretValue(tooltipLines) and tooltipLines then
-        if TooltipUtil and TooltipUtil.SurfaceArgs then
-            for _, lineData in ipairs(tooltipLines) do
-                if not IsSecretValue(lineData) then
-                    local text = NormalizeTooltipText(lineData.leftText)
-                    local professionName, requiredSkill, matchKey = ResolveTextMatch(text)
-                    AddMatch(professionName, requiredSkill, matchKey)
-                    if not professionName then
-                        CollectContainedTextMatches(text, AddMatch)
-                    end
+        for _, lineData in ipairs(tooltipLines) do
+            if not IsSecretValue(lineData) then
+                local text = NormalizeTooltipText(lineData.leftText)
+                local professionName, requiredSkill, matchKey = ResolveTextMatch(text)
+                AddMatch(professionName, requiredSkill, matchKey)
+                if not professionName then
+                    CollectContainedTextMatches(text, AddMatch)
                 end
             end
         end
@@ -473,18 +499,18 @@ local function GetTooltipMatches(tooltip, tooltipData)
     return matches
 end
 
-local function GetTrainingHint(professionName, currentSkill, currentMaxSkill)
+local function GetNextTrainingRank(professionName, currentSkill, currentMaxSkill)
     local professionTraining = trainingRanks[professionName]
     if not professionTraining or type(currentSkill) ~= "number" or type(currentMaxSkill) ~= "number" then
         return nil
     end
 
-    if currentMaxSkill >= 375 or currentSkill < (currentMaxSkill - 25) then
-        return nil
-    end
+    return professionTraining[currentMaxSkill]
+end
 
-    local nextRank = professionTraining[currentMaxSkill]
-    if not nextRank then
+local function GetTrainingHint(professionName, currentSkill, currentMaxSkill)
+    local nextRank = GetNextTrainingRank(professionName, currentSkill, currentMaxSkill)
+    if not nextRank or currentSkill < nextRank.skill then
         return nil
     end
 
@@ -500,31 +526,13 @@ local function GetTrainingHint(professionName, currentSkill, currentMaxSkill)
     return TRAINING_LINE_PREFIX .. string.format("%s at level %d (You: %d)", nextRank.rank, nextRank.level, playerLevel), COLOR_ORANGE
 end
 
-local function GetNextTrainingRank(professionName, currentSkill, currentMaxSkill)
-    local professionTraining = trainingRanks[professionName]
-    if not professionTraining or type(currentSkill) ~= "number" or type(currentMaxSkill) ~= "number" then
-        return nil
-    end
-
-    if currentMaxSkill >= 375 then
-        return nil
-    end
-
-    local nextRank = professionTraining[currentMaxSkill]
-    if not nextRank then
-        return nil
-    end
-
-    return nextRank
-end
-
 local function GetTrainingStatus(professionName, currentSkill, currentMaxSkill)
     local professionTraining = trainingRanks[professionName]
     if not professionTraining or type(currentSkill) ~= "number" or type(currentMaxSkill) ~= "number" then
         return nil, nil
     end
 
-    if currentMaxSkill >= 375 then
+    if currentMaxSkill >= Data.MaxProfessionSkill then
         return "At max profession rank", COLOR_GREEN
     end
 
@@ -539,6 +547,9 @@ local function GetTrainingStatus(professionName, currentSkill, currentMaxSkill)
     end
 
     if currentSkill < nextRank.skill then
+        if nextRank.level == 0 then
+            return string.format("Next rank: %s at %d skill", nextRank.rank, nextRank.skill), COLOR_NEUTRAL
+        end
         return string.format(
             "Next rank: %s at %d skill and level %d",
             nextRank.rank,
@@ -710,9 +721,9 @@ local function IsTrainingReady(professionName, currentSkill, currentMaxSkill, pl
     return currentSkill >= nextTraining.skill and playerLevel >= nextTraining.level, nextTraining
 end
 
-function PST:RefreshTrackedSkills(silent)
+function PST:RefreshTrackedSkills(silent, playerLevel)
     self.trackedSkills = self.trackedSkills or {}
-    local playerLevel = UnitLevel("player")
+    playerLevel = playerLevel or UnitLevel("player")
 
     for _, professionName in ipairs(trackedProfessionOrder) do
         local currentSkill, currentMaxSkill = GetSkillInfo(professionName)
@@ -750,9 +761,11 @@ local function GetItemData(itemToken)
         return nil, nil, nil
     end
 
-    local itemName, itemLink, _, _, _, _, _, _, _, texture = GetItemInfo(itemToken)
+    local getItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+    local getItemIcon = C_Item and C_Item.GetItemIconByID or GetItemIcon
+    local itemName, itemLink, _, _, _, _, _, _, _, texture = getItemInfo(itemToken)
     if not texture and type(itemToken) == "number" then
-        texture = GetItemIcon(itemToken)
+        texture = getItemIcon(itemToken)
     end
 
     if not itemLink and type(itemToken) == "number" then
@@ -764,7 +777,8 @@ end
 
 local function BuildReferenceRows(category)
     local rows = {}
-    local currentSkill, currentMaxSkill = GetSkillInfo(category.profession)
+    local currentSkill, _, effectiveSkill = GetSkillInfo(category.profession)
+    currentSkill = effectiveSkill or currentSkill
 
     if category.key == "skinning" then
         table.insert(rows, { kind = "text", text = "Skinning requirements follow mob level:" })
@@ -842,7 +856,7 @@ local function BuildReferenceRows(category)
     end
 
     for _, entry in ipairs(BuildSortedEntries(category.data)) do
-        local red, green, blue = GetLineColor(currentSkill, entry.skill)
+        local red, green, blue = GetLineColor(currentSkill, entry.skill, category.profession)
         local itemToken = entry.name
         if category.key == "mining" then
             itemToken = Data.MiningReferenceItems and Data.MiningReferenceItems[entry.name] or nil
@@ -1165,11 +1179,11 @@ function PST:ProcessTooltip(tooltip, tooltipData)
         local match = matches[1]
         local professionName = match.professionName
         local requiredSkill = match.requiredSkill
-        local currentSkill, currentMaxSkill = GetSkillInfo(professionName)
-        local requirementText = GetRequirementText(professionName, requiredSkill, currentSkill)
-        local requirementPrefix = GetRequirementPrefix(professionName, requiredSkill)
-        local red, green, blue = GetLineColor(currentSkill, requiredSkill)
-        local existingRequirementLine = FindTooltipLineByPrefix(tooltip, requirementPrefix)
+        local currentSkill, currentMaxSkill, effectiveSkill = GetSkillInfo(professionName)
+        effectiveSkill = effectiveSkill or currentSkill
+        local requirementText = GetRequirementText(professionName, requiredSkill, effectiveSkill)
+        local red, green, blue = GetLineColor(effectiveSkill, requiredSkill, professionName)
+        local existingRequirementLine = FindRequirementLine(tooltip, professionName, requiredSkill)
         local existingProfessionLine = FindTooltipLineByText(tooltip, professionName)
         local existingDefaultRequirementLine = FindTooltipLineByPrefix(tooltip, GetDefaultProfessionPrefix(professionName))
         local existingSkinnableLine = professionName == professions.Skinning and FindTooltipLineByText(tooltip, _G.UNIT_SKINNABLE or "Skinnable") or nil
@@ -1199,15 +1213,15 @@ function PST:ProcessTooltip(tooltip, tooltipData)
         for _, match in ipairs(matches) do
             local professionName = match.professionName
             local requiredSkill = match.requiredSkill
-            local currentSkill = GetSkillInfo(professionName)
-            local requirementText = GetRequirementText(professionName, requiredSkill, currentSkill)
-            local requirementPrefix = GetRequirementPrefix(professionName, requiredSkill)
-            local red, green, blue = GetLineColor(currentSkill, requiredSkill)
-            local existingRequirementLine = FindTooltipLineByPrefix(tooltip, requirementPrefix)
+            local currentSkill, _, effectiveSkill = GetSkillInfo(professionName)
+            effectiveSkill = effectiveSkill or currentSkill
+            local requirementText = GetRequirementText(professionName, requiredSkill, effectiveSkill)
+            local red, green, blue = GetLineColor(effectiveSkill, requiredSkill, professionName)
+            local existingRequirementLine = FindRequirementLine(tooltip, professionName, requiredSkill)
 
             if existingRequirementLine then
                 SetTooltipLine(existingRequirementLine, requirementText, red, green, blue)
-            elseif not FindTooltipLineByText(tooltip, requirementText) then
+            else
                 tooltip:AddLine(requirementText, red, green, blue)
             end
         end
@@ -1275,7 +1289,12 @@ frame:SetScript("OnEvent", function(_, event, ...)
         return
     end
 
-    if event == "PLAYER_LEVEL_UP" or event == "SKILL_LINES_CHANGED" then
+    if event == "PLAYER_LEVEL_UP" then
+        PST:RefreshTrackedSkills(false, ...)
+        return
+    end
+
+    if event == "SKILL_LINES_CHANGED" then
         PST:RefreshTrackedSkills(false)
         return
     end

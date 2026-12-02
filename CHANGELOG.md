@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- Added support for the live WoW: Forever 1.60.1 client.
+- Updated Forever gathering trainer hints and alerts for Journeyman, Expert, and Artisan.
+- Added Forever herb and ore nodes to tooltips, the reference window, and unlock alerts.
+- Updated Forever Herbalism and Mining difficulty colors and included equipped skill bonuses in gathering requirements.
+
 ## 1.1.0-beta.2
 
 - Guarded Forever tooltip parsing against secret text values

@@ -3,6 +3,10 @@ local addonName, PST = ...
 PST = PST or {}
 _G[addonName] = PST
 PST.Data = PST.Data or {}
+local Data = PST.Data
+
+Data.IsForever = WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
+Data.MaxProfessionSkill = Data.IsForever and 300 or 375
 
 PST.Data.Locale = "enUS"
 
@@ -33,6 +37,19 @@ PST.Data.TrainingRanks = {
         [300] = { rank = "Master", skill = 275, level = 50 },
     },
 }
+
+if Data.IsForever then
+    local gatheringRanks = {
+        [75] = { rank = "Journeyman", skill = 50, level = 0 },
+        [150] = { rank = "Expert", skill = 125, level = 10 },
+        [225] = { rank = "Artisan", skill = 200, level = 25 },
+    }
+    Data.TrainingRanks = {
+        Herbalism = gatheringRanks,
+        Mining = gatheringRanks,
+        Skinning = gatheringRanks,
+    }
+end
 
 PST.Data.MiningNodes = {
     ["Copper Vein"] = 1,
@@ -187,6 +204,44 @@ PST.Data.HerbNodes = {
     ["Nightmare Vine"] = 365,
     ["Mana Thistle"] = 375,
 }
+
+if Data.IsForever then
+    -- Outland gathering nodes start at 300, except the Azeroth Obsidian Chunks.
+    for name, skill in pairs(Data.HerbNodes) do
+        if skill >= 300 and name ~= "Black Lotus" then
+            Data.HerbNodes[name] = nil
+            Data.HerbReferenceItems[name] = nil
+        end
+    end
+    for name, skill in pairs(Data.MiningNodes) do
+        if skill >= 300 and name ~= "Small Obsidian Chunk" and name ~= "Large Obsidian Chunk" then
+            Data.MiningNodes[name] = nil
+            Data.MiningReferenceItems[name] = nil
+        end
+    end
+
+    -- Node requirements and loot from the Forever object records.
+    Data.HerbNodes["Wilted Peacebloom"] = 1
+    Data.HerbNodes["Stunted Silverleaf"] = 1
+    Data.HerbNodes["Demonsage"] = 300
+    Data.HerbNodes["Marefoil"] = 300
+    Data.HerbReferenceItems["Wilted Peacebloom"] = 2447
+    Data.HerbReferenceItems["Stunted Silverleaf"] = 765
+    Data.HerbReferenceItems["Demonsage"] = 248821
+    Data.HerbReferenceItems["Marefoil"] = 248823
+
+    Data.MiningNodes["Poor Copper Vein"] = 1
+    Data.MiningNodes["Chunk of Amber"] = 1
+    Data.MiningNodes["Large Chunk of Amber"] = 1
+    Data.MiningNodes["Heavy Thorium Vein"] = 300
+    Data.MiningNodes["Hakkari Thorium Vein"] = 275
+    Data.MiningReferenceItems["Poor Copper Vein"] = 2770
+    Data.MiningReferenceItems["Chunk of Amber"] = 2770
+    Data.MiningReferenceItems["Large Chunk of Amber"] = 2770
+    Data.MiningReferenceItems["Heavy Thorium Vein"] = 248815
+    Data.MiningAliases["Poor Copper"] = "Poor Copper Vein"
+    Data.MiningAliases["Heavy Thorium"] = "Heavy Thorium Vein"
+end
 
 PST.Data.Lockboxes = {
     ["Ornate Bronze Lockbox"] = 1,

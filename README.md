@@ -1,6 +1,6 @@
 # GatherReq
 
-`GatherReq` is a lightweight World of Warcraft addon that appends the required `Mining`, `Herbalism`, `Skinning`, or `Lockpicking` skill to the standard Blizzard tooltip. It supports TBC Classic (`2.5.6`) and WoW: Forever (`1.60.x`, interface `16001`).
+`GatherReq` is a lightweight World of Warcraft addon that appends the required `Mining`, `Herbalism`, `Skinning`, or `Lockpicking` skill to the standard Blizzard tooltip. It supports TBC Classic (`2.5.6`) and WoW: Forever (`1.60.1`, interface `16001`).
 
 ## What it does
 
@@ -35,11 +35,12 @@ The Lockpicking section includes lockboxes, locked objects, and supported doors/
    - `Data.lua`
    - `Core.lua`
    - `assets/gatherreq-icon.tga`
-3. Start or reload WoW. On Forever beta clients, allow out-of-date addons if the client build has moved beyond the interface version in the TOC.
+3. Start or reload WoW.
 
 ## Notes
 
 - This v1 is English-only and keys data by English tooltip names.
 - Unknown or ambiguous tooltip names are ignored rather than guessed.
+- In WoW: Forever, gathering requirements are shown on world objects. The game can hide minimap tracking names from addons.
 - There are no saved settings in this version.
 - Branding assets live in `assets/`.
